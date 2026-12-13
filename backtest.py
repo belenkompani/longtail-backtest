@@ -96,6 +96,8 @@ class Result:
     signals: int = 0
     completed: int = 0
     dead: int = 0
+    errors: int = 0
+    last_error: str = ""
     wins: int = 0
     trades: list[Trade] = field(default_factory=list)
 
@@ -154,7 +156,7 @@ def simulate(coin: dict, candles: list[list[float]], hold_days: int = 14) -> Tra
     )
 
 
-def run(limit: int, days: int) -> Result:
+def run(limit: int, days: int, pause: float = PAUSE) -> Result:
     res = Result(
         days=days,
         rule=(
@@ -166,8 +168,11 @@ def run(limit: int, days: int) -> Result:
         res.attempted += 1
         try:
             candles = ohlc(coin["id"], days)
-        except Exception:  # noqa: BLE001 - a dead or delisted coin has no candles
-            res.dead += 1
+        except Exception as exc:  # noqa: BLE001 - API failure, not evidence about the token
+            # A rate limit or timeout says nothing about whether the token is alive, so it must
+            # not be folded into the survivorship count.
+            res.errors += 1
+            res.last_error = f"{coin['symbol']}: {exc}"[:160]
             continue
         if not candles or len(candles) < 10:
             res.dead += 1  # no survivorship bias: missing history is counted, not skipped
@@ -180,7 +185,7 @@ def run(limit: int, days: int) -> Result:
         res.trades.append(trade)
         if trade.won:
             res.wins += 1
-        time.sleep(PAUSE)
+        time.sleep(pause)
     return res
 
 
@@ -211,10 +216,12 @@ Rule: {res.rule}. Window: {res.days} days.</p>
 <div class="kpi"><b>{res.attempted}</b>tokens scanned</div>
 <div class="kpi"><b>{res.signals}</b>gave a signal</div>
 <div class="kpi"><b>{res.dead}</b>no usable history (counted, not skipped)</div>
+<div class="kpi"><b>{res.errors}</b>API failures (not counted as dead)</div>
 <div class="kpi"><b>{res.win_rate:.0f}%</b>win rate over {res.completed} closed trades</div>
 <div class="kpi"><b>{res.avg_pnl:+.1f}%</b>average P&amp;L</div>
 <div class="kpi"><b>{res.worst:+.1f}%</b>worst outcome</div>
 </div>
+{f"<p class='note'>Warning: {res.errors} price requests failed ({res.last_error}). Those tokens are neither counted as dead nor dropped from the universe - rerun with a longer pause before trusting the win rate.</p>" if res.errors else ""}
 <table><thead><tr><th>Token</th><th class="num">Entry</th><th class="num">Exit</th>
 <th class="num">P&amp;L</th><th class="num">Max drawdown</th></tr></thead>
 <tbody>{rows or "<tr><td colspan=5>no signals in this window</td></tr>"}</tbody></table>
@@ -229,9 +236,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--days", type=int, default=30, help="history window in days")
     ap.add_argument("--json", action="store_true", help="print JSON instead of writing HTML")
     ap.add_argument("--out", default="out/report.html", help="HTML output path")
+    ap.add_argument("--pause", type=float, default=PAUSE,
+                    help="seconds between API calls; raise it if the free tier rate limits")
     args = ap.parse_args(argv)
 
-    res = run(args.limit, args.days)
+    res = run(args.limit, args.days, args.pause)
     if args.json:
         payload = asdict(res)
         payload.update(
@@ -249,7 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         fh.write(render(res))
     print(
         f"{res.attempted} scanned, {res.signals} signals, {res.dead} without history, "
-        f"{res.win_rate:.0f}% wins, avg {res.avg_pnl:+.1f}%, worst {res.worst:+.1f}% -> {args.out}"
+        f"{res.errors} API failures, {res.win_rate:.0f}% wins, avg {res.avg_pnl:+.1f}%, "
+        f"worst {res.worst:+.1f}% -> {args.out}"
     )
     return 0
 

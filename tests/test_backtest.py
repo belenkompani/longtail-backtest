@@ -70,5 +70,50 @@ class TestResultMath(unittest.TestCase):
         self.assertIn("CoinGecko", html)
 
 
+
+class TestApiFailureIsNotSurvivorship(unittest.TestCase):
+    """A rate limit says nothing about a token, so it must not be counted as dead."""
+
+    def setUp(self):
+        import backtest
+
+        self.bt = backtest
+        self._universe, self._ohlc = backtest.universe, backtest.ohlc
+        good = candles([100] * 8 + [80] + [95] * 12)
+
+        def fake_universe(limit):
+            return [
+                {"id": "boom", "symbol": "BOOM", "name": "Boom", "market_cap": 1, "rank": 16},
+                {"id": "gone", "symbol": "GONE", "name": "Gone", "market_cap": 1, "rank": 17},
+                {"id": "live", "symbol": "LIVE", "name": "Live", "market_cap": 1, "rank": 18},
+            ]
+
+        def fake_ohlc(coin_id, days):
+            if coin_id == "boom":
+                raise RuntimeError("HTTP Error 429: Too Many Requests")
+            if coin_id == "gone":
+                return []
+            return good
+
+        backtest.universe, backtest.ohlc = fake_universe, fake_ohlc
+        backtest.PAUSE = 0
+
+    def tearDown(self):
+        self.bt.universe, self.bt.ohlc = self._universe, self._ohlc
+
+    def test_counts_are_kept_apart(self):
+        res = self.bt.run(3, 30, pause=0)
+        self.assertEqual(res.attempted, 3)
+        self.assertEqual(res.errors, 1)
+        self.assertEqual(res.dead, 1)
+        self.assertEqual(res.signals, 1)
+        self.assertIn("429", res.last_error)
+
+    def test_report_shows_failures_separately(self):
+        res = self.bt.run(3, 30, pause=0)
+        html = self.bt.render(res)
+        self.assertIn("API failures", html)
+        self.assertIn("429", html)
+
 if __name__ == "__main__":
     unittest.main()

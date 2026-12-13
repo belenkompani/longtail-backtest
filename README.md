@@ -20,7 +20,7 @@ hackathon. Built from 13 Dec 2026, standard library only, no API keys, no paid s
 ```bash
 python3 -m unittest discover -s tests -t .   # 9 offline tests, no network, no keys
 python3 backtest.py --limit 6 --days 30      # small run, writes out/report.html
-python3 backtest.py --limit 25 --days 60     # wider sweep
+python3 backtest.py --limit 25 --days 60 --pause 6   # wider sweep, gentler on the free tier
 python3 backtest.py --json --limit 10        # machine-readable brief on stdout
 ```
 
@@ -34,14 +34,17 @@ Requires Python 3.10+. No dependencies to install.
   7 days, enter at that close.
 * **Exit** — 14 days later, or at the last available candle if the series ends earlier.
 * **Risk metric** — maximum drawdown from the running peak between entry and exit.
-* **Survivorship handling** — a token in the universe whose OHLC request fails or returns
-  fewer than 10 candles is counted in `no usable history` and stays out of the win rate
-  denominator, but is printed. It is never silently skipped.
+* **Survivorship handling** — a token whose OHLC series is missing or shorter than 10 candles
+  is counted in `no usable history` and stays out of the win-rate denominator, but is printed.
+  It is never silently skipped.
+* **API failures are not survivorship** — a 429 or a timeout says nothing about whether a token
+  is alive, so failed requests are counted separately in `API failures` and the report prints a
+  warning naming the last failure. A run with failures is flagged, not quietly averaged.
 
 ## What a run prints
 
 ```
-6 scanned, 4 signals, 2 without history, 50% wins, avg +4.5%, worst -1.8% -> out/report.html
+6 scanned, 4 signals, 2 without history, 0 API failures, 50% wins, avg +4.5%, worst -1.8% -> out/report.html
 ```
 
 The HTML board shows every closed trade with entry, exit, P&L and max drawdown, plus the
@@ -65,6 +68,8 @@ exponential backoff on 429/5xx, so the run does not hammer the API.
   the printed exit price is optimistic for real size.
 * **Delisting is inferred, not confirmed.** "No usable history" means CoinGecko returned no
   candles; it is strong evidence a token died or moved, not proof of a delisting event.
+* **Free-tier rate limits.** The public endpoints throttle; `--pause` raises the delay between
+  calls. If a run reports API failures, treat its win rate as incomplete and rerun.
 * **One rule.** Only the dip-buy rule above is implemented. Changing it means editing
   `backtest_entry` / `simulate`, which are covered by offline tests.
 * **Not investment advice.**
