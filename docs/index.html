@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Long Tail Ledger</title>
+<style>
+body{font:15px/1.6 system-ui,sans-serif;margin:40px auto;max-width:860px;color:#15181d}
+h1{font-size:26px;margin:0 0 6px} .sub{color:#5a6270;margin:0 0 22px}
+.kpis{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 26px}
+.kpi{border:1px solid #dfe3ea;border-radius:10px;padding:12px 16px;min-width:120px}
+.kpi b{display:block;font-size:22px} table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid #e7eaf0;padding:8px 10px;text-align:left}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.note{color:#5a6270;font-size:13px;margin-top:26px}
+</style></head><body>
+<h1>Long Tail Ledger</h1>
+<p class="sub">Survivorship-honest backtest of a dip-buy rule on Solana long-tail tokens.
+Rule: enter when price is >=15% below its 7-day high; hold 14 days; universe = Solana ecosystem tokens ranked 16..40 by market cap. Window: 30 days.</p>
+<div class="kpis">
+<div class="kpi"><b>25</b>tokens scanned</div>
+<div class="kpi"><b>19</b>had usable price history</div>
+<div class="kpi"><b>10</b>entry rule fired</div>
+<div class="kpi"><b>0</b>could not close inside the window</div>
+<div class="kpi"><b>1</b>held shorter than 14 days (window too short)</div>
+<div class="kpi"><b>0</b>no usable history (counted, not skipped)</div>
+<div class="kpi"><b>6</b>API failures (not counted as dead)</div>
+<div class="kpi"><b>20%</b>win rate over 10 closed trades</div>
+<div class="kpi"><b>-5.7%</b>average P&amp;L</div>
+<div class="kpi"><b>-16.8%</b>worst outcome</div>
+</div>
+<p class='note'>Warning: 6 price requests failed (BNSOL: giving up on https://api.coingecko.com/api/v3/coins/binance-staked-sol/ohlc?vs_currency=usd&days=30: HTTP Error 429: Too Many Requests). Those tokens are neither counted as dead nor dropped from the universe - rerun with a longer pause before trusting the win rate.</p>
+<table><thead><tr><th>Token</th><th class="num">Entry</th><th class="num">Exit</th>
+<th class="num">P&amp;L</th><th class="num">Max drawdown</th><th class="num">Held</th>
+<th>On-chain risk</th></tr></thead>
+<tbody><tr><td>GT</td><td class='num'>6.16</td><td class='num'>6.5</td><td class='num'>+5.52%</td><td class='num'>14.67%</td><td class='num'>14d</td><td title='GThUuvC3NMqgJbu5PKCa1NnrPFSPwQehRjt656p4JTub '>mint authority live, freeze authority live</td></tr>
+<tr><td>JLP</td><td class='num'>3.13</td><td class='num'>3.24</td><td class='num'>+3.51%</td><td class='num'>9.82%</td><td class='num'>8d</td><td title='27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4 '>mint authority live, freeze authority live</td></tr>
+<tr><td>ENA</td><td class='num'>0.09711</td><td class='num'>0.095359</td><td class='num'>-1.80%</td><td class='num'>21.38%</td><td class='num'>14d</td><td title='72QvBVwpxqmheEPfaCwWSWqEFsUy3rhWt6JhQBMNTwD1 '>mint authority live</td></tr>
+<tr><td>INJ</td><td class='num'>6.18</td><td class='num'>6.06</td><td class='num'>-1.94%</td><td class='num'>21.80%</td><td class='num'>14d</td><td title='1NJMqVM4PadjuzYmeB7zV7q7DV8oB3ExaQCd9x6KsLz '>mint authority live</td></tr>
+<tr><td>RENDER</td><td class='num'>1.25</td><td class='num'>1.15</td><td class='num'>-8.00%</td><td class='num'>19.15%</td><td class='num'>14d</td><td title='rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof '>mint authority live, freeze authority live</td></tr>
+<tr><td>WSOL</td><td class='num'>68.11</td><td class='num'>62.15</td><td class='num'>-8.75%</td><td class='num'>20.54%</td><td class='num'>14d</td><td title='So11111111111111111111111111111111111111112 '>authorities renounced</td></tr>
+<tr><td>JITOSOL</td><td class='num'>89.41</td><td class='num'>81.46</td><td class='num'>-8.89%</td><td class='num'>20.76%</td><td class='num'>14d</td><td title='J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn '>mint authority live</td></tr>
+<tr><td>AAVE</td><td class='num'>95.2</td><td class='num'>86.5</td><td class='num'>-9.14%</td><td class='num'>19.53%</td><td class='num'>14d</td><td title='unknown giving up on https://api.coingecko.com/api/v3/coins/aave?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false: HTTP Erro'>unknown</td></tr>
+<tr><td>PYTH</td><td class='num'>0.047366</td><td class='num'>0.042524</td><td class='num'>-10.22%</td><td class='num'>23.56%</td><td class='num'>14d</td><td title='unknown giving up on https://api.coingecko.com/api/v3/coins/pyth-network?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false: H'>unknown</td></tr>
+<tr><td>FBTC</td><td class='num'>58497.0</td><td class='num'>48671.0</td><td class='num'>-16.80%</td><td class='num'>24.52%</td><td class='num'>14d</td><td title='3orqhCKM5admbcHkHQhRAEKbXhUT5VPgsQqz7fBa6QdF '>mint authority live, freeze authority live</td></tr></tbody></table>
+<p class="note">Prices from the CoinGecko API; the risk column comes from Solana mainnet
+`getAccountInfo` on each traded token's mint - a live mint authority can inflate supply, a live
+freeze authority can freeze holders. Unchecked or unreachable is reported as `unknown`, never as
+safe. This is not investment advice and shows no fees or slippage. Tokens with missing history
+are reported instead of dropped.</p>
+</body></html>
