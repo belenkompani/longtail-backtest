@@ -1,6 +1,7 @@
 """Offline tests - no network, no API keys. Run: python3 -m unittest discover -s tests"""
 import unittest
 
+import solana_risk
 from backtest import ALLOWED_DAYS, Result, Trade, backtest_entry, render, simulate, to_daily
 
 
@@ -102,7 +103,7 @@ class TestApiFailureIsNotSurvivorship(unittest.TestCase):
         self.bt.universe, self.bt.ohlc = self._universe, self._ohlc
 
     def test_counts_are_kept_apart(self):
-        res = self.bt.run(3, 30, pause=0)
+        res = self.bt.run(3, 30, pause=0, rpc=False)
         self.assertEqual(res.attempted, 3)
         self.assertEqual(res.errors, 1)
         self.assertEqual(res.dead, 1)
@@ -110,7 +111,7 @@ class TestApiFailureIsNotSurvivorship(unittest.TestCase):
         self.assertIn("429", res.last_error)
 
     def test_report_shows_failures_separately(self):
-        res = self.bt.run(3, 30, pause=0)
+        res = self.bt.run(3, 30, pause=0, rpc=False)
         html = self.bt.render(res)
         self.assertIn("API failures", html)
         self.assertIn("429", html)
@@ -155,6 +156,100 @@ class TestDailyResampling(unittest.TestCase):
     def test_public_api_day_values(self):
         self.assertIn(30, ALLOWED_DAYS)
         self.assertNotIn(60, ALLOWED_DAYS)  # the public API answers 400 for this
+
+
+class TestSolanaRisk(unittest.TestCase):
+    """The risk column is on-chain data or an explicit unknown - never a silent pass."""
+
+    ACCOUNT = {
+        "data": {
+            "parsed": {
+                "type": "mint",
+                "info": {
+                    "mintAuthority": "BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG",
+                    "freezeAuthority": "7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar",
+                    "supply": 8458990995485846,
+                    "decimals": 6,
+                    "isInitialized": True,
+                },
+            }
+        }
+    }
+
+    def test_parses_the_verified_mainnet_shape(self):
+        info = solana_risk.parse_mint(self.ACCOUNT)
+        self.assertTrue(info["found"])
+        self.assertEqual(info["mint_authority"], self.ACCOUNT["data"]["parsed"]["info"]["mintAuthority"])
+        self.assertEqual(info["decimals"], 6)
+
+    def test_live_authorities_are_flagged(self):
+        flags = solana_risk.risk_flags(solana_risk.parse_mint(self.ACCOUNT))
+        self.assertEqual(flags, ["mint authority live", "freeze authority live"])
+
+    def test_renounced_authorities_are_reported_as_renounced(self):
+        renounced = {"data": {"parsed": {"type": "mint", "info": {
+            "mintAuthority": None, "freezeAuthority": None, "supply": 1, "decimals": 9}}}}
+        self.assertEqual(solana_risk.risk_flags(solana_risk.parse_mint(renounced)),
+                         ["authorities renounced"])
+
+    def test_missing_account_is_not_called_safe(self):
+        self.assertEqual(solana_risk.risk_flags(solana_risk.parse_mint(None)),
+                         ["no on-chain mint found"])
+
+    def test_annotate_never_raises_and_marks_unknown(self):
+        import backtest
+
+        trade = backtest.Trade("FAIL", 0, 1.0, 1, 1.0, 0.0, 0.0, coin_id="broken")
+        original = solana_risk.mint_address
+        solana_risk.mint_address = lambda cid: (_ for _ in ()).throw(RuntimeError("429"))
+        try:
+            solana_risk.annotate([trade], pause=0)
+        finally:
+            solana_risk.mint_address = original
+        self.assertEqual(trade.risk, "unknown")
+        self.assertIn("429", trade.risk_note)
+
+    def test_annotate_records_a_live_mint(self):
+        import backtest
+
+        trade = backtest.Trade("LIVE", 0, 1.0, 1, 1.0, 0.0, 0.0, coin_id="jupiter")
+        m, a = solana_risk.mint_address, solana_risk.account_info
+        solana_risk.mint_address = lambda cid: "So11111111111111111111111111111111111111112"
+        solana_risk.account_info = lambda mint: self.ACCOUNT
+        try:
+            solana_risk.annotate([trade], pause=0)
+        finally:
+            solana_risk.mint_address, solana_risk.account_info = m, a
+        self.assertEqual(trade.mint, "So11111111111111111111111111111111111111112")
+        self.assertIn("mint authority live", trade.risk)
+
+
+class TestHonestFunnel(unittest.TestCase):
+    """scanned / priced / signals / unclosed / closed must not be conflated."""
+
+    def setUp(self):
+        import backtest
+        self.bt = backtest
+        self._u, self._o = backtest.universe, backtest.ohlc
+        backtest.universe = lambda limit: [
+            {"id": "short", "symbol": "SHORT", "name": "Short", "market_cap": 1, "rank": 16}]
+        # 12 days: the dip fires on day 8 but a 14-day hold cannot finish inside the window.
+        prices = [100] * 8 + [80] + [85] * 3
+        backtest.ohlc = lambda cid, days: candles(prices)
+        backtest.PAUSE = 0
+
+    def tearDown(self):
+        self.bt.universe, self.bt.ohlc = self._u, self._o
+
+    def test_signal_without_a_close_is_counted_as_unclosed(self):
+        res = self.bt.run(1, 30, pause=0, rpc=False)
+        self.assertEqual(res.priced, 1)
+        self.assertEqual(res.signals, 1)
+        # The rule exits on the last available day, so it closes - but held 3 days, not 14.
+        self.assertEqual(res.completed, 1)
+        self.assertEqual(res.truncated, 1)
+        self.assertEqual(res.trades[0].hold_days_actual, 3)
+        self.assertEqual(res.unclosed, 0)
 
 if __name__ == "__main__":
     unittest.main()

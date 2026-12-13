@@ -21,6 +21,8 @@ import json
 import statistics
 import sys
 import time
+
+import solana_risk
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field, asdict
@@ -109,6 +111,13 @@ class Trade:
     exit_price: float
     pnl_pct: float
     max_drawdown_pct: float
+    coin_id: str = ""
+    hold_days_actual: int = 0
+    mint: str = "not checked"
+    mint_authority: str = "not checked"
+    freeze_authority: str = "not checked"
+    risk: str = "not checked"
+    risk_note: str = ""
 
     @property
     def won(self) -> bool:
@@ -120,7 +129,10 @@ class Result:
     days: int
     rule: str
     attempted: int = 0
+    priced: int = 0
     signals: int = 0
+    unclosed: int = 0
+    truncated: int = 0
     completed: int = 0
     dead: int = 0
     errors: int = 0
@@ -165,6 +177,9 @@ def simulate(coin: dict, candles: list[list[float]], hold_days: int = 14) -> Tra
     exit_i = min(i + hold_days, len(candles) - 1)
     if exit_i <= i or entry <= 0:
         return None
+    # A signal near the end of the window is held for fewer days than the rule asks for.
+    # That is a property of the sample, not of the strategy, so it is recorded per trade.
+    held_days = (candles[exit_i][0] - candles[i][0]) // 86_400_000
     exit_price = candles[exit_i][4]
     peak = entry
     max_dd = 0.0
@@ -174,16 +189,18 @@ def simulate(coin: dict, candles: list[list[float]], hold_days: int = 14) -> Tra
             max_dd = max(max_dd, (peak - c[3]) / peak * 100)
     return Trade(
         symbol=coin["symbol"],
+        coin_id=coin.get("id", ""),
         entry_ts=candles[i][0],
         entry_price=round(entry, 6),
         exit_ts=candles[exit_i][0],
         exit_price=round(exit_price, 6),
         pnl_pct=round((exit_price - entry) / entry * 100, 2),
         max_drawdown_pct=round(max_dd, 2),
+        hold_days_actual=int(held_days),
     )
 
 
-def run(limit: int, days: int, pause: float = PAUSE) -> Result:
+def run(limit: int, days: int, pause: float = PAUSE, rpc: bool = True) -> Result:
     res = Result(
         days=days,
         rule=(
@@ -205,15 +222,29 @@ def run(limit: int, days: int, pause: float = PAUSE) -> Result:
         if not candles or len(candles) < 10:
             res.dead += 1  # no survivorship bias: missing history is counted, not skipped
             continue
-        res.signals += 1
+        res.priced += 1
+        fired = backtest_entry(candles) is not None
+        if fired:
+            res.signals += 1
         trade = simulate(coin, candles)
         if trade is None:
+            # The rule fired but the window ended before the 14-day hold could close.
+            # Counting those as losses or dropping them silently would both be wrong.
+            if fired:
+                res.unclosed += 1
             continue
+        if trade.hold_days_actual < 14:
+            res.truncated += 1
         res.completed += 1
         res.trades.append(trade)
         if trade.won:
             res.wins += 1
         time.sleep(pause)
+    if rpc and res.trades:
+        # Price history cannot see who can still mint or freeze a token; the
+        # Solana RPC can, and only for the tokens this run actually traded.
+        solana_risk.annotate(res.trades, pause=pause)
+
     return res
 
 
@@ -222,7 +253,9 @@ def render(res: Result) -> str:
         "<tr>"
         f"<td>{t.symbol}</td><td class='num'>{t.entry_price}</td>"
         f"<td class='num'>{t.exit_price}</td><td class='num'>{t.pnl_pct:+.2f}%</td>"
-        f"<td class='num'>{t.max_drawdown_pct:.2f}%</td></tr>"
+        f"<td class='num'>{t.max_drawdown_pct:.2f}%</td>"
+        f"<td class='num'>{t.hold_days_actual}d</td>"
+        f"<td title='{t.mint} {t.risk_note}'>{t.risk}</td></tr>"
         for t in sorted(res.trades, key=lambda x: x.pnl_pct, reverse=True)
     )
     return f"""<!doctype html>
@@ -242,7 +275,10 @@ th,td{{border-bottom:1px solid #e7eaf0;padding:8px 10px;text-align:left}}
 Rule: {res.rule}. Window: {res.days} days.</p>
 <div class="kpis">
 <div class="kpi"><b>{res.attempted}</b>tokens scanned</div>
-<div class="kpi"><b>{res.signals}</b>gave a signal</div>
+<div class="kpi"><b>{res.priced}</b>had usable price history</div>
+<div class="kpi"><b>{res.signals}</b>entry rule fired</div>
+<div class="kpi"><b>{res.unclosed}</b>could not close inside the window</div>
+<div class="kpi"><b>{res.truncated}</b>held shorter than 14 days (window too short)</div>
 <div class="kpi"><b>{res.dead}</b>no usable history (counted, not skipped)</div>
 <div class="kpi"><b>{res.errors}</b>API failures (not counted as dead)</div>
 <div class="kpi"><b>{res.win_rate:.0f}%</b>win rate over {res.completed} closed trades</div>
@@ -251,10 +287,14 @@ Rule: {res.rule}. Window: {res.days} days.</p>
 </div>
 {f"<p class='note'>Warning: {res.errors} price requests failed ({res.last_error}). Those tokens are neither counted as dead nor dropped from the universe - rerun with a longer pause before trusting the win rate.</p>" if res.errors else ""}
 <table><thead><tr><th>Token</th><th class="num">Entry</th><th class="num">Exit</th>
-<th class="num">P&amp;L</th><th class="num">Max drawdown</th></tr></thead>
-<tbody>{rows or "<tr><td colspan=5>no signals in this window</td></tr>"}</tbody></table>
-<p class="note">Prices from the CoinGecko API. This is not investment advice and shows no
-fees or slippage. Tokens with missing history are reported instead of dropped.</p>
+<th class="num">P&amp;L</th><th class="num">Max drawdown</th><th class="num">Held</th>
+<th>On-chain risk</th></tr></thead>
+<tbody>{rows or "<tr><td colspan=7>no signals in this window</td></tr>"}</tbody></table>
+<p class="note">Prices from the CoinGecko API; the risk column comes from Solana mainnet
+`getAccountInfo` on each traded token's mint - a live mint authority can inflate supply, a live
+freeze authority can freeze holders. Unchecked or unreachable is reported as `unknown`, never as
+safe. This is not investment advice and shows no fees or slippage. Tokens with missing history
+are reported instead of dropped.</p>
 </body></html>"""
 
 
@@ -267,12 +307,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default="out/report.html", help="HTML output path")
     ap.add_argument("--pause", type=float, default=PAUSE,
                     help="seconds between API calls; raise it if the free tier rate limits")
+    ap.add_argument("--no-rpc", action="store_true",
+                    help="skip the Solana RPC risk column (offline runs, quick sweeps)")
     args = ap.parse_args(argv)
 
     if args.days not in ALLOWED_DAYS:
         ap.error(f"--days must be one of {ALLOWED_DAYS}; the public CoinGecko API rejects "
                  f"other values with 400 Invalid days parameter")
-    res = run(args.limit, args.days, args.pause)
+    res = run(args.limit, args.days, args.pause, rpc=not args.no_rpc)
     if args.json:
         payload = asdict(res)
         payload.update(
@@ -289,9 +331,10 @@ def main(argv: list[str] | None = None) -> int:
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(render(res))
     print(
-        f"{res.attempted} scanned, {res.signals} signals, {res.dead} without history, "
-        f"{res.errors} API failures, {res.win_rate:.0f}% wins, avg {res.avg_pnl:+.1f}%, "
-        f"worst {res.worst:+.1f}% -> {args.out}"
+        f"{res.attempted} scanned, {res.priced} priced, {res.signals} signals, "
+        f"{res.unclosed} could not close in window, {res.completed} closed, {res.dead} without "
+        f"history, {res.errors} API failures | {res.win_rate:.0f}% wins, "
+        f"avg {res.avg_pnl:+.1f}%, worst {res.worst:+.1f}% -> {args.out}"
     )
     return 0
 

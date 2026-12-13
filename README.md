@@ -48,11 +48,24 @@ Requires Python 3.10+. No dependencies to install.
 ## What a run prints
 
 ```
-6 scanned, 4 signals, 2 without history, 0 API failures, 50% wins, avg +4.5%, worst -1.8% -> out/report.html
+25 scanned, 19 priced, 19 signals, 0 could not close in window, 10 closed, 0 without history,
+6 API failures | 20% wins, avg -4.1%, worst -10.2% -> out/report.html
 ```
 
-The HTML board shows every closed trade with entry, exit, P&L and max drawdown, plus the
-count of tokens that could not be evaluated.
+The funnel is reported stage by stage, because collapsing it is how backtests lie:
+
+| Counter | Meaning |
+|---|---|
+| `scanned` | tokens taken from the long-tail slice |
+| `priced` | had ≥ 10 usable daily candles |
+| `signals` | the entry rule fired |
+| `closed` / `unclosed` | trade completed vs. entry on the final day, no room to exit |
+| `truncated` | closed, but held fewer than 14 days because the window ended |
+| `no usable history` | no candles at all — the survivorship counter |
+| `API failures` | request failed; says nothing about the token |
+
+The HTML board lists every closed trade with entry, exit, P&L, max drawdown, **actual days
+held**, and an on-chain risk column.
 
 ## Where the numbers come from
 
@@ -88,6 +101,24 @@ on 429/5xx, so the run does not hammer the API.
   trade resolution for history on the free tier.
 * **One rule.** Only the dip-buy rule above is implemented. Changing it means editing
   `backtest_entry` / `simulate`, which are covered by offline tests.
+* **Short windows truncate the hold.** A signal that fires near the end of a 30-day window is
+  exited on the last available day, not 14 days later. Those trades are counted in `truncated`
+  and each row prints the days actually held, so the reader can see how much of the sample is
+  really a 14-day test.
+
+## On-chain risk column
+
+`solana_risk.py` resolves each traded token's SPL mint (CoinGecko `platforms.solana`) and calls
+Solana mainnet `getAccountInfo` (`jsonParsed`) on it:
+
+* a live `mintAuthority` means someone can still inflate the supply,
+* a live `freezeAuthority` means someone can freeze holder accounts,
+* both null is reported as `authorities renounced`.
+
+Some Solana-native tokens are listed on CoinGecko with only their wrapped versions (Jupiter
+reports `ethereum` + `binance-smart-chain`), which is reported as `no on-chain mint found`
+rather than guessed. Any RPC or lookup failure sets the cell to `unknown` and keeps the reason
+in the row tooltip — an unreachable check is never shown as safe. `--no-rpc` skips the layer.
 * **Not investment advice.**
 
 ## Layout
