@@ -32,7 +32,11 @@ Requires Python 3.10+. No dependencies to install.
   16…15+N. Ranks 1–15 are skipped: that is the part every dashboard already covers.
 * **Signal** — on day *i*, if the close is ≥ 15 % below the highest high of the previous
   7 days, enter at that close.
-* **Exit** — 14 days later, or at the last available candle if the series ends earlier.
+* **Exit** — 14 days later, or at the last available day if the series ends earlier.
+* **Days mean calendar days.** CoinGecko returns 4-hour candles for `days=30` and coarser bars
+  for longer windows, so every series is resampled into one candle per UTC day (`to_daily`)
+  before the rule is applied. Without that, a "7-day high" on a 30-day window would silently
+  mean a 28-hour high.
 * **Risk metric** — maximum drawdown from the running peak between entry and exit.
 * **Survivorship handling** — a token whose OHLC series is missing or shorter than 10 candles
   is counted in `no usable history` and stays out of the win-rate denominator, but is printed.
@@ -55,10 +59,18 @@ count of tokens that could not be evaluated.
 | Figure | CoinGecko endpoint |
 |---|---|
 | Universe and market-cap ranking | `/coins/markets?category=solana-ecosystem&order=market_cap_desc` |
-| Daily OHLC candles | `/coins/{id}/ohlc?vs_currency=usd&days=N` |
+| OHLC candles, resampled to UTC days in code | `/coins/{id}/ohlc?vs_currency=usd&days=N` |
 
-Public endpoints, free tier, no key. Requests are sequential with a 2.2 s pause and
-exponential backoff on 429/5xx, so the run does not hammer the API.
+Public endpoints, free tier, no key. Two free-tier constraints are encoded in the tool, because
+both produced wrong results before they were handled:
+
+* `days` only accepts **1, 7, 14, 30, 90, 180, 365**. Anything else (60, `max`) is rejected with
+  `400 Invalid days parameter`; `max` needs a paid plan. `--days` validates this up front.
+* Granularity follows the window: 30 d → 4-hour bars, 90/180/365 d → coarser bars. Hence the
+  resampling above.
+
+Requests are sequential with a 2.2 s pause (configurable with `--pause`) and exponential backoff
+on 429/5xx, so the run does not hammer the API.
 
 ## Honest limits
 
@@ -68,8 +80,12 @@ exponential backoff on 429/5xx, so the run does not hammer the API.
   the printed exit price is optimistic for real size.
 * **Delisting is inferred, not confirmed.** "No usable history" means CoinGecko returned no
   candles; it is strong evidence a token died or moved, not proof of a delisting event.
-* **Free-tier rate limits.** The public endpoints throttle; `--pause` raises the delay between
-  calls. If a run reports API failures, treat its win rate as incomplete and rerun.
+* **Free-tier rate limits.** The public endpoints throttle: a 25-token sweep at the default
+  pause still hit 429s. `--pause` raises the delay between calls. If a run reports API failures,
+  treat its win rate as incomplete and rerun — the report says so on the page.
+* **Window vs resolution.** `days=30` gives accurate 4-hour bars but only ~30 days of history,
+  which leaves about 9 evaluable days after the 7-day lookback and 14-day hold. Longer windows
+  trade resolution for history on the free tier.
 * **One rule.** Only the dip-buy rule above is implemented. Changing it means editing
   `backtest_entry` / `simulate`, which are covered by offline tests.
 * **Not investment advice.**

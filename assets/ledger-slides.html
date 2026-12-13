@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+  :root{--bg:#0b0e14;--fg:#e9edf5;--dim:#8b93a7;--acc:#4fd1a5;--warn:#f2b03c}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font-family:ui-monospace,SFMono-Regular,"DejaVu Sans Mono",monospace;-webkit-font-smoothing:antialiased}
+  .s{display:none;height:100vh;padding:70px 86px 215px;flex-direction:column;justify-content:center}
+  .s.on{display:flex}
+  .kicker{color:var(--acc);font-size:22px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:26px}
+  h1{font-size:70px;line-height:1.06;margin:0 0 26px;font-weight:700}
+  h2{font-size:54px;line-height:1.12;margin:0 0 30px;font-weight:700}
+  p{font-size:33px;line-height:1.42;color:var(--fg);margin:0 0 18px;max-width:1060px}
+  .dim{color:var(--dim)}
+  .warn{color:var(--warn)}
+  .ok{color:var(--acc)}
+  .num{position:absolute;right:86px;top:46px;color:var(--dim);font-size:20px}
+  code{background:#151b26;padding:3px 9px;border-radius:5px;font-size:29px}
+  ul{margin:0;padding-left:34px}
+  li{font-size:32px;line-height:1.5;margin-bottom:14px}
+  .grid{display:flex;gap:22px;margin-top:26px;flex-wrap:wrap}
+  .card{border:1px solid #222b3a;border-radius:12px;padding:20px 26px;min-width:210px}
+  .card b{display:block;font-size:46px;color:var(--acc)}
+  .card span{font-size:21px;color:var(--dim)}
+</style></head><body>
+
+<section class="s" data-n="0">
+  <div class="kicker">Superteam × CoinGecko · Trading &amp; Financial Markets</div>
+  <h1>Long Tail Ledger</h1>
+  <p>A backtester that counts the corpses.</p>
+  <p class="dim">Dip-buying Solana small caps, with the dead tokens left in the sample.</p>
+  <div class="num">1 / 7</div>
+</section>
+
+<section class="s" data-n="1">
+  <div class="kicker">The trap</div>
+  <h2>Great numbers, missing evidence</h2>
+  <p>Backtest “buy the dip” on small-cap tokens today and the win rate looks excellent.</p>
+  <p class="dim">The tokens that went to zero are no longer in the list you are backtesting against. Survivorship bias is not a corner case here — it is the whole result.</p>
+  <div class="num">2 / 7</div>
+</section>
+
+<section class="s" data-n="2">
+  <div class="kicker">The rule, stated exactly</div>
+  <ul>
+    <li>Universe: CoinGecko <code>solana-ecosystem</code>, ranks <b>16…40</b> by market cap</li>
+    <li>Enter when the close is <b>≥15% below</b> its 7-day high</li>
+    <li>Hold <b>14 days</b>, or to the last candle</li>
+    <li>Risk metric: max drawdown from the running peak</li>
+  </ul>
+  <p class="dim">Ranks 1–15 are skipped: that part is already on every dashboard.</p>
+  <div class="num">3 / 7</div>
+</section>
+
+<section class="s" data-n="3">
+  <div class="kicker">What it does differently</div>
+  <h2>Two counters, not one</h2>
+  <p>A token with no usable price history is counted as <span class="warn">no usable history</span> and printed — never dropped.</p>
+  <p>A failed API call is counted as <span class="warn">API failure</span>, because a rate limit says nothing about whether a token is alive.</p>
+  <p class="dim">The first version folded those together. A 25-token run came back as “25 dead, 0 signals” — wrong, and the report now refuses to hide it.</p>
+  <div class="num">4 / 7</div>
+</section>
+
+<section class="s" data-n="4">
+  <div class="kicker">A real run</div>
+  <div class="grid">
+    <div class="card"><b>{{SCANNED}}</b><span>tokens scanned</span></div>
+    <div class="card"><b>{{SIGNALS}}</b><span>gave a signal</span></div>
+    <div class="card"><b>{{DEAD}}</b><span>no usable history</span></div>
+    <div class="card"><b>{{ERRORS}}</b><span>API failures</span></div>
+  </div>
+  <div class="grid">
+    <div class="card"><b>{{WINRATE}}%</b><span>win rate over {{CLOSED}} trades</span></div>
+    <div class="card"><b>{{AVG}}%</b><span>average P&amp;L</span></div>
+    <div class="card"><b>{{WORST}}%</b><span>worst outcome</span></div>
+  </div>
+  <p class="dim">60-day window, CoinGecko daily candles, no fees or slippage.</p>
+  <div class="num">5 / 7</div>
+</section>
+
+<section class="s" data-n="5">
+  <div class="kicker">Honest limits</div>
+  <ul>
+    <li>Sample is small — the board prints the trade count next to the win rate</li>
+    <li>No fees, no slippage, no liquidity check: long tail is thin</li>
+    <li>“No usable history” is strong evidence a token died, not proof of delisting</li>
+    <li>One rule implemented; changing it means editing tested functions</li>
+  </ul>
+  <div class="num">6 / 7</div>
+</section>
+
+<section class="s" data-n="6">
+  <div class="kicker">Run it yourself</div>
+  <p><code>git clone https://github.com/belenkompani/longtail-backtest</code></p>
+  <p><code>python3 -m unittest discover -s tests -t .</code> <span class="dim">11 offline tests</span></p>
+  <p><code>python3 backtest.py --limit 25 --days 60 --pause 6</code></p>
+  <p class="dim">Python 3.10+, standard library only, CoinGecko public endpoints, no API keys.</p>
+  <div class="num">7 / 7</div>
+</section>
+
+<script>
+  const S=[...document.querySelectorAll(".s")];
+  const n=new URLSearchParams(location.search).get("slide")||0;
+  S[+n]?.classList.add("on");
+</script>
+</body></html>

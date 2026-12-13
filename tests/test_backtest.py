@@ -1,7 +1,7 @@
 """Offline tests - no network, no API keys. Run: python3 -m unittest discover -s tests"""
 import unittest
 
-from backtest import Result, Trade, backtest_entry, render, simulate
+from backtest import ALLOWED_DAYS, Result, Trade, backtest_entry, render, simulate, to_daily
 
 
 def candles(prices):
@@ -114,6 +114,47 @@ class TestApiFailureIsNotSurvivorship(unittest.TestCase):
         html = self.bt.render(res)
         self.assertIn("API failures", html)
         self.assertIn("429", html)
+
+
+class TestDailyResampling(unittest.TestCase):
+    """CoinGecko returns 4-hour candles for days=30; the rule is defined in calendar days."""
+
+    def four_hour(self, day_prices):
+        """day_prices: list of (day, [(o,h,l,c) x 6]) -> raw 4h candles."""
+        out = []
+        for day, bars in day_prices:
+            for k, (o, h, l, c) in enumerate(bars):
+                out.append([(day * 86_400_000) + k * 14_400_000, o, h, l, c])
+        return out
+
+    def test_merges_intraday_bars_into_one_utc_day(self):
+        raw = self.four_hour([(0, [(10, 11, 9, 10.5), (10.5, 14, 10, 12), (12, 12, 3, 4)]),
+                              (1, [(4, 8, 4, 7), (7, 9, 6, 8), (8, 8, 8, 8)])])
+        daily = to_daily(raw)
+        self.assertEqual(len(daily), 2)
+        self.assertEqual(daily[0][1], 10)      # open = first open of the day
+        self.assertEqual(daily[0][2], 14)      # high = max across the day
+        self.assertEqual(daily[0][3], 3)       # low = min across the day
+        self.assertEqual(daily[0][4], 4)       # close = last close of the day
+        self.assertEqual(daily[1][4], 8)
+
+    def test_already_daily_input_is_unchanged(self):
+        daily = candles([100, 90, 80, 70])
+        self.assertEqual(to_daily(daily), daily)
+
+    def test_rule_counts_days_not_bars(self):
+        # 6 bars per day: a high on day 0 and a 20% drop on day 8 must trigger,
+        # while a naive bar-index lookback of 7 would only see day 1.
+        days = [(d, [(100, 102, 98, 100)] * 6) for d in range(8)]
+        days.append((8, [(100, 100, 78, 80)] + [(80, 80, 78, 80)] * 5))
+        daily = to_daily(self.four_hour(days))
+        hit = backtest_entry(daily, lookback=7, drop_pct=15.0)
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit[0], 8)   # day 8, not bar 8
+
+    def test_public_api_day_values(self):
+        self.assertIn(30, ALLOWED_DAYS)
+        self.assertNotIn(60, ALLOWED_DAYS)  # the public API answers 400 for this
 
 if __name__ == "__main__":
     unittest.main()

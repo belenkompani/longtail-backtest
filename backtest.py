@@ -68,9 +68,36 @@ def universe(limit: int) -> list[dict]:
     ]
 
 
+ALLOWED_DAYS = (1, 7, 14, 30, 90, 180, 365)
+
+
 def ohlc(coin_id: str, days: int) -> list[list[float]]:
-    """Daily candles: [ts, open, high, low, close]."""
+    """Raw candles [ts, open, high, low, close] from CoinGecko.
+
+    The free tier changes granularity with the window: days=30 returns 4-hour candles,
+    days=90/180/365 return coarser ones. Callers that think in days must resample - see
+    `to_daily`. Only the values in ALLOWED_DAYS are accepted by the public API.
+    """
     return http_json(f"/coins/{coin_id}/ohlc?vs_currency=usd&days={days}")
+
+
+def to_daily(candles: list[list[float]]) -> list[list[float]]:
+    """Resample any intraday candles into one candle per UTC day.
+
+    Keeps the rule honest: "7-day high" and "hold 14 days" mean calendar days, not
+    however many bars CoinGecko happened to return for the requested window.
+    """
+    days: dict[int, list[float]] = {}
+    for ts, o, h, low, c in candles:
+        key = int(ts) // 86_400_000
+        if key not in days:
+            days[key] = [ts, o, h, low, c]
+        else:
+            row = days[key]
+            row[2] = max(row[2], h)
+            row[3] = min(row[3], low)
+            row[4] = c
+    return [days[k] for k in sorted(days)]
 
 
 @dataclass
@@ -174,6 +201,7 @@ def run(limit: int, days: int, pause: float = PAUSE) -> Result:
             res.errors += 1
             res.last_error = f"{coin['symbol']}: {exc}"[:160]
             continue
+        candles = to_daily(candles) if candles else candles
         if not candles or len(candles) < 10:
             res.dead += 1  # no survivorship bias: missing history is counted, not skipped
             continue
@@ -233,13 +261,17 @@ fees or slippage. Tokens with missing history are reported instead of dropped.</
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--limit", type=int, default=20, help="tokens in the long-tail window")
-    ap.add_argument("--days", type=int, default=30, help="history window in days")
+    ap.add_argument("--days", type=int, default=30,
+                    help=f"history window; the public API only accepts {ALLOWED_DAYS}")
     ap.add_argument("--json", action="store_true", help="print JSON instead of writing HTML")
     ap.add_argument("--out", default="out/report.html", help="HTML output path")
     ap.add_argument("--pause", type=float, default=PAUSE,
                     help="seconds between API calls; raise it if the free tier rate limits")
     args = ap.parse_args(argv)
 
+    if args.days not in ALLOWED_DAYS:
+        ap.error(f"--days must be one of {ALLOWED_DAYS}; the public CoinGecko API rejects "
+                 f"other values with 400 Invalid days parameter")
     res = run(args.limit, args.days, args.pause)
     if args.json:
         payload = asdict(res)
