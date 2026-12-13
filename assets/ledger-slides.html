@@ -22,6 +22,8 @@
   .card{border:1px solid #222b3a;border-radius:12px;padding:20px 26px;min-width:210px}
   .card b{display:block;font-size:46px;color:var(--acc)}
   .card span{font-size:21px;color:var(--dim)}
+  .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 86px 34px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.82));
+    font-size:27px;line-height:1.35;color:#fff;text-align:center}
 </style></head><body>
 
 <section class="s" data-n="0">
@@ -29,6 +31,7 @@
   <h1>Long Tail Ledger</h1>
   <p>A backtester that counts the corpses.</p>
   <p class="dim">Dip-buying Solana small caps, with the dead tokens left in the sample.</p>
+  <div class="cap">Long Tail Ledger — a backtester that counts the corpses.</div>
   <div class="num">1 / 7</div>
 </section>
 
@@ -37,6 +40,7 @@
   <h2>Great numbers, missing evidence</h2>
   <p>Backtest “buy the dip” on small-cap tokens today and the win rate looks excellent.</p>
   <p class="dim">The tokens that went to zero are no longer in the list you are backtesting against. Survivorship bias is not a corner case here — it is the whole result.</p>
+  <div class="cap">Backtests of dip-buying Solana small caps look great, because the tokens that died are no longer in the sample.</div>
   <div class="num">2 / 7</div>
 </section>
 
@@ -49,6 +53,7 @@
     <li>Risk metric: max drawdown from the running peak</li>
   </ul>
   <p class="dim">Ranks 1–15 are skipped: that part is already on every dashboard.</p>
+  <div class="cap">One rule, stated exactly: ranks 16 to 40 by market cap, enter 15% below the 7-day high, hold 14 days.</div>
   <div class="num">3 / 7</div>
 </section>
 
@@ -58,23 +63,25 @@
   <p>A token with no usable price history is counted as <span class="warn">no usable history</span> and printed — never dropped.</p>
   <p>A failed API call is counted as <span class="warn">API failure</span>, because a rate limit says nothing about whether a token is alive.</p>
   <p class="dim">The first version folded those together. A 25-token run came back as “25 dead, 0 signals” — wrong, and the report now refuses to hide it.</p>
+  <div class="cap">Two counters, not one. Missing history is counted. A rate limit is not evidence about a token.</div>
   <div class="num">4 / 7</div>
 </section>
 
 <section class="s" data-n="4">
   <div class="kicker">A real run</div>
   <div class="grid">
-    <div class="card"><b>{{SCANNED}}</b><span>tokens scanned</span></div>
-    <div class="card"><b>{{SIGNALS}}</b><span>gave a signal</span></div>
-    <div class="card"><b>{{DEAD}}</b><span>no usable history</span></div>
-    <div class="card"><b>{{ERRORS}}</b><span>API failures</span></div>
+    <div class="card"><b>25</b><span>tokens scanned</span></div>
+    <div class="card"><b>10</b><span>gave a signal</span></div>
+    <div class="card"><b>0</b><span>no usable history</span></div>
+    <div class="card"><b>6</b><span>API failures</span></div>
   </div>
   <div class="grid">
-    <div class="card"><b>{{WINRATE}}%</b><span>win rate over {{CLOSED}} trades</span></div>
-    <div class="card"><b>{{AVG}}%</b><span>average P&amp;L</span></div>
-    <div class="card"><b>{{WORST}}%</b><span>worst outcome</span></div>
+    <div class="card"><b>20%</b><span>win rate over 10 trades</span></div>
+    <div class="card"><b>-5.7%</b><span>average P&amp;L</span></div>
+    <div class="card"><b>-16.8%</b><span>worst outcome</span></div>
   </div>
-  <p class="dim">60-day window, CoinGecko daily candles, no fees or slippage.</p>
+  <p class="dim">30-day window, candles resampled to UTC days, no fees or slippage. Every traded token also carries its on-chain mint and freeze authorities.</p>
+  <div class="cap">Real run: 25 tokens scanned, the rule fired on 10, all 10 closed. 20 percent win rate, average minus 5.7, worst minus 16.8.</div>
   <div class="num">5 / 7</div>
 </section>
 
@@ -86,6 +93,7 @@
     <li>“No usable history” is strong evidence a token died, not proof of delisting</li>
     <li>One rule implemented; changing it means editing tested functions</li>
   </ul>
+  <div class="cap">Honest limits: 10 trades, no fees or slippage, delisting inferred, and two tokens the RPC could not resolve are shown as unknown.</div>
   <div class="num">6 / 7</div>
 </section>
 
@@ -95,6 +103,7 @@
   <p><code>python3 -m unittest discover -s tests -t .</code> <span class="dim">11 offline tests</span></p>
   <p><code>python3 backtest.py --limit 25 --days 60 --pause 6</code></p>
   <p class="dim">Python 3.10+, standard library only, CoinGecko public endpoints, no API keys.</p>
+  <div class="cap">Clone it, run the tests, run the sweep. Python standard library, CoinGecko public endpoints, no keys.</div>
   <div class="num">7 / 7</div>
 </section>
 

@@ -17,8 +17,7 @@ id `f5f5e52f-3f2d-4d9e-b834-b488ea753750` · дедлайн **2026-12-15 23:59:5
 **Tweet Link** — оставить пустым: Earn принимает его только при верифицированном через OAuth X
 в профиле (проверено: пустой → 200, любой непустой → 400). Ссылка на пост пойдёт в «Anything Else».
 
-**Demo video (≤3 мин)** — `{{YOUTUBE_LINK}}` (не загружено; ролик собирается из
-`assets/ledger-slides.html`, 7 слайдов, ~70 с, субтитры)
+**Demo video (≤3 мин)** — `{{YOUTUBE_LINK}}` · готов: `assets/ledger.mp4`, 1:20, 1280×720, h264+yuv420p+faststart, 890 КБ, субтитры вжжены в кадр (ролик читается без звука), `assets/ledger.srt` — отдельная дорожка для YouTube
 
 ### 0. Public GitHub repository
 `https://github.com/belenkompani/longtail-backtest`
@@ -33,7 +32,10 @@ Backtests of "buy the dip" on Solana small caps report flattering win rates for 
 reason: the tokens that went to zero are no longer in the list being backtested against. Long
 Tail Ledger builds its universe from CoinGecko's `solana-ecosystem` category ranked 16-40 by
 market cap, applies one explicit rule (enter when the close is >=15% below the 7-day high, hold
-14 days), and refuses to drop the tokens it cannot price. A token with no usable candle history
+14 days), and refuses to drop the tokens it cannot price. A 25-token run on 13.12.2026 over a
+30-day window: 19 tokens had usable history, the rule fired on 10, all 10 closed, win rate 20%,
+average -5.7%, worst -16.8%, drawdowns 10-24% per trade. The rule loses on this sample, and the
+tool says so instead of tuning the window until it does not. A token with no usable candle history
 is counted in `no usable history` and printed next to the win rate. A failed API call is counted
 separately as `API failure`, because a rate limit says nothing about whether a token is alive -
 the first version of this tool folded the two together, produced "25 dead, 0 signals" on a
@@ -60,7 +62,7 @@ every price series is a Solana token's own history. The question the tool answer
 the Solana long tail - thin books, tokens that can be minted or frozen by a privileged key, and a
 survival rate low enough that dropping the dead tokens changes the answer.
 
-`{{RPC_LINE}}`
+The risk column is on-chain: for every token the rule traded, the tool resolves the SPL mint and calls Solana mainnet `getAccountInfo` (jsonParsed). A live `mintAuthority` means someone can still inflate the supply; a live `freezeAuthority` means holders can be frozen. In the 13.12 run, 8 of 10 traded tokens still had a live mint authority and 5 had a live freeze authority; WSOL is the only one with both renounced. Two tokens the RPC could not resolve are shown as `unknown`, never as safe.
 
 ### 5. Team members' X handles
 `@BelenAndre81514` (GitHub: @belenkompani)
@@ -81,11 +83,7 @@ get wrong.
 
 ## Чего не хватает перед подачей
 
-1. **Solana-часть нужно усилить.** Требование листинга: «The project must use Solana: Solana
-   onchain data, or a user connects a Solana wallet…». Сейчас Solana берётся только как категория
-   CoinGecko. План: добавить проверку минт/фриз-полномочий через Solana RPC для каждого токена,
-   по которому была сделка, и выводить её колонкой риска — тогда «Solana onchain data» выполняется
-   буквально, а критерий «risk visible» усиливается.
+1. ~~Solana-часть~~ — **сделано**: `solana_risk.py`, колонка ончейн-риска в отчёте.
 2. Видео на хостинге (YouTube, unlisted/public) — ссылка обязательна.
 3. Пост в X с `@coingecko_api` и `@superteam` (текст в `goal-20usdt/X-POST-DRAFT.md`).
 4. Страница GitHub Pages с отчётом прогона (опционально, для поля Link).

@@ -122,21 +122,51 @@ def account_info(mint: str) -> dict:
     return (resp.get("result") or {}).get("value")
 
 
-def annotate(trades: list, pause: float = PAUSE) -> None:
+def mint_index() -> dict[str, str]:
+    """One request: every CoinGecko id that has a Solana platform address.
+
+    Verified live: `/coins/list?include_platform=true` returns ~20k coins, ~6.9k of them with a
+    Solana address. Fetching this once replaces one `/coins/{id}` call per traded token, which
+    on the free tier is the difference between a run and a wall of 429s.
+    """
+    data = _get_json(f"{COINGECKO}/coins/list?include_platform=true")
+    out: dict[str, str] = {}
+    for coin in data:
+        addr = (coin.get("platforms") or {}).get("solana")
+        if addr:
+            out[coin["id"]] = str(addr)
+    return out
+
+
+def annotate(trades: list, pause: float = PAUSE, mints: dict[str, str] | None = None) -> None:
     """Attach on-chain fields to each trade in place.
 
     Fields set: `mint`, `mint_authority`, `freeze_authority`, `risk`. Any failure leaves the
     values as `unknown` and records the reason in `risk_note`; the backtest result stands,
     the risk column just says it could not be checked.
     """
+    if mints is None:
+        try:
+            mints = mint_index()
+        except Exception as exc:  # noqa: BLE001 - the risk column degrades, the run does not
+            # Without the index, falling back to one lookup per token is exactly the request
+            # storm that caused the failure. Report unknown and stop asking.
+            for trade in trades:
+                trade.mint = "unknown"
+                trade.mint_authority = "unknown"
+                trade.freeze_authority = "unknown"
+                trade.risk = "unknown"
+                trade.risk_note = f"mint index unavailable: {str(exc)[:120]}"
+            return
     for trade in trades:
         trade.mint = "unknown"
         trade.mint_authority = "unknown"
         trade.freeze_authority = "unknown"
         trade.risk = "unknown"
-        trade.risk_note = ""
+        if not trade.risk_note:
+            trade.risk_note = ""
         try:
-            mint = mint_address(trade.coin_id)
+            mint = mints.get(trade.coin_id) or mint_address(trade.coin_id)
             if not mint:
                 trade.mint = "none listed"
                 trade.risk = "no on-chain mint found"

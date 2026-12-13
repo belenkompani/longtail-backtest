@@ -200,12 +200,12 @@ class TestSolanaRisk(unittest.TestCase):
         import backtest
 
         trade = backtest.Trade("FAIL", 0, 1.0, 1, 1.0, 0.0, 0.0, coin_id="broken")
-        original = solana_risk.mint_address
-        solana_risk.mint_address = lambda cid: (_ for _ in ()).throw(RuntimeError("429"))
+        original = solana_risk.mint_index
+        solana_risk.mint_index = lambda: (_ for _ in ()).throw(RuntimeError("429"))
         try:
-            solana_risk.annotate([trade], pause=0)
+            solana_risk.annotate([trade], pause=0, mints=None)
         finally:
-            solana_risk.mint_address = original
+            solana_risk.mint_index = original
         self.assertEqual(trade.risk, "unknown")
         self.assertIn("429", trade.risk_note)
 
@@ -213,15 +213,27 @@ class TestSolanaRisk(unittest.TestCase):
         import backtest
 
         trade = backtest.Trade("LIVE", 0, 1.0, 1, 1.0, 0.0, 0.0, coin_id="jupiter")
-        m, a = solana_risk.mint_address, solana_risk.account_info
-        solana_risk.mint_address = lambda cid: "So11111111111111111111111111111111111111112"
+        a = solana_risk.account_info
         solana_risk.account_info = lambda mint: self.ACCOUNT
         try:
-            solana_risk.annotate([trade], pause=0)
+            solana_risk.annotate([trade], pause=0,
+                                 mints={"jupiter": "So11111111111111111111111111111111111111112"})
         finally:
-            solana_risk.mint_address, solana_risk.account_info = m, a
+            solana_risk.account_info = a
         self.assertEqual(trade.mint, "So11111111111111111111111111111111111111112")
         self.assertIn("mint authority live", trade.risk)
+
+    def test_mint_index_keeps_only_solana_addresses(self):
+        g = solana_risk._get_json
+        solana_risk._get_json = lambda url: [
+            {"id": "a", "platforms": {"solana": "MINT_A"}},
+            {"id": "b", "platforms": {"ethereum": "0x1"}},
+            {"id": "c", "platforms": {}},
+        ]
+        try:
+            self.assertEqual(solana_risk.mint_index(), {"a": "MINT_A"})
+        finally:
+            solana_risk._get_json = g
 
 
 class TestHonestFunnel(unittest.TestCase):

@@ -1,0 +1,27 @@
+1
+00:00:00,000 --> 00:00:09,600
+Long Tail Ledger — a backtester that counts the corpses.
+
+2
+00:00:10,000 --> 00:00:19,600
+Backtests of dip-buying Solana small caps look great, because the tokens that died are no longer in the sample.
+
+3
+00:00:20,000 --> 00:00:29,600
+One rule, stated exactly: ranks 16 to 40 by market cap, enter 15% below the 7-day high, hold 14 days.
+
+4
+00:00:30,000 --> 00:00:39,600
+Two counters, not one. Missing history is counted. A rate limit is not evidence about a token.
+
+5
+00:00:40,000 --> 00:00:49,600
+Real run: 25 tokens scanned, the rule fired on 10, all 10 closed. 20 percent win rate, average minus 5.7, worst minus 16.8.
+
+6
+00:00:50,000 --> 00:00:59,600
+Honest limits: 10 trades, no fees or slippage, delisting inferred, and two tokens the RPC could not resolve are shown as unknown.
+
+7
+00:01:00,000 --> 00:01:09,600
+Clone it, run the tests, run the sweep. Python standard library, CoinGecko public endpoints, no keys.
