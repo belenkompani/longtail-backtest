@@ -48,8 +48,8 @@ Requires Python 3.10+. No dependencies to install.
 ## What a run prints
 
 ```
-25 scanned, 19 priced, 19 signals, 0 could not close in window, 10 closed, 0 without history,
-6 API failures | 20% wins, avg -4.1%, worst -10.2% -> out/report.html
+25 scanned, 19 priced, 10 signals, 0 could not close in window, 10 closed, 0 without history,
+6 API failures | 20% wins, avg -5.7%, worst -16.8% -> out/report.html
 ```
 
 The funnel is reported stage by stage, because collapsing it is how backtests lie:
@@ -66,6 +66,19 @@ The funnel is reported stage by stage, because collapsing it is how backtests li
 
 The HTML board lists every closed trade with entry, exit, P&L, max drawdown, **actual days
 held**, and an on-chain risk column.
+
+### The same rule, one parameter set, two windows
+
+Both runs below are the same code on the same day (2026-12-13), differing only in `--days`:
+
+| Window | Scanned | Priced | Signals | Closed | No history | API failures | Win rate | Avg | Worst |
+|---|---|---|---|---|---|---|---|---|---|
+| `--days 30` | 25 | 19 | 10 | 10 | 0 | 6 | 20% | −5.7% | −16.8% |
+| `--days 90` | 25 | 20 | 11 | 11 | 0 | 5 | 0% | −37.9% | −47.8% |
+
+Widening the window does not rescue the rule — it deepens the loss. A backtester tuned to look
+good would have reported only the first row. This one reports both, which is the entire argument
+for keeping the dead tokens in the sample.
 
 ## Where the numbers come from
 

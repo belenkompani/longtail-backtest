@@ -39,6 +39,24 @@ Rule: enter when price is >=15% below its 7-day high; hold 14 days; universe = S
 <tr><td>AAVE</td><td class='num'>95.2</td><td class='num'>86.5</td><td class='num'>-9.14%</td><td class='num'>19.53%</td><td class='num'>14d</td><td title='unknown giving up on https://api.coingecko.com/api/v3/coins/aave?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false: HTTP Erro'>unknown</td></tr>
 <tr><td>PYTH</td><td class='num'>0.047366</td><td class='num'>0.042524</td><td class='num'>-10.22%</td><td class='num'>23.56%</td><td class='num'>14d</td><td title='unknown giving up on https://api.coingecko.com/api/v3/coins/pyth-network?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false: H'>unknown</td></tr>
 <tr><td>FBTC</td><td class='num'>58497.0</td><td class='num'>48671.0</td><td class='num'>-16.80%</td><td class='num'>24.52%</td><td class='num'>14d</td><td title='3orqhCKM5admbcHkHQhRAEKbXhUT5VPgsQqz7fBa6QdF '>mint authority live, freeze authority live</td></tr></tbody></table>
+<h2>Cross-window check</h2>
+<p>One rule, one parameter set (enter >=15% below the 7-day high, hold 14 days), two windows, run
+on 2026-12-13. Widening the window does not rescue the rule - it deepens the loss. The table below
+is the whole point of the tool: the funnel is printed, not optimised away.</p>
+<table><thead><tr><th>Window</th><th class='num'>Scanned</th><th class='num'>Priced</th>
+<th class='num'>Signals</th><th class='num'>Closed</th><th class='num'>No history</th>
+<th class='num'>API failures</th><th class='num'>Win rate</th><th class='num'>Avg</th>
+<th class='num'>Worst</th></tr></thead><tbody>
+<tr><td>30 days</td><td class='num'>25</td><td class='num'>19</td><td class='num'>10</td>
+<td class='num'>10</td><td class='num'>0</td><td class='num'>6</td><td class='num'>20%</td>
+<td class='num'>-5.7%</td><td class='num'>-16.8%</td></tr>
+<tr><td>90 days</td><td class='num'>25</td><td class='num'>20</td><td class='num'>11</td>
+<td class='num'>11</td><td class='num'>0</td><td class='num'>5</td><td class='num'>0%</td>
+<td class='num'>-37.9%</td><td class='num'>-47.8%</td></tr>
+</tbody></table>
+<p><a href="report-90.html">Full 90-day report</a> &middot;
+<a href="https://github.com/belenkompani/longtail-backtest">source</a> &middot;
+<a href="https://youtu.be/mCoXMmStEyA">demo video</a></p>
 <p class="note">Prices from the CoinGecko API; the risk column comes from Solana mainnet
 `getAccountInfo` on each traded token's mint - a live mint authority can inflate supply, a live
 freeze authority can freeze holders. Unchecked or unreachable is reported as `unknown`, never as
